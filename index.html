@@ -203,6 +203,12 @@ h2.sec{font-size:1.15rem;margin:22px 0 4px}
 .pinrow input{width:120px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface)}
 .exports{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .addstock{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;max-width:560px}
+.imptable{width:100%;border-collapse:collapse;font-size:.85rem}
+.imptable th,.imptable td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+.imptable tr.bad td{background:var(--bad-soft)}
+.imptable tr.new td:first-child{font-weight:700}
+.impsum{padding:10px 12px;border-radius:10px;background:var(--sunk);font-size:.95rem}
+.impscroll{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .addstock select{padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);font-size:1rem}
 .preview{padding:10px 12px;border-radius:8px;background:var(--sunk);font-size:.9rem}
 .preview b{font-variant-numeric:tabular-nums}
@@ -225,7 +231,7 @@ body{margin:0}
       <button id="tab-stock" role="tab" aria-selected="false" data-tab="stock">Manager</button>
     </nav>
     <div class="who">Taking orders: <b id="whoami">–</b> <button class="linkbtn" id="changestaff" type="button">change</button></div>
-    <div class="status"><span class="dot" id="livedot"></span><span id="livetxt">Connecting…</span> <span class="meta" id="appver">v7</span></div>
+    <div class="status"><span class="dot" id="livedot"></span><span id="livetxt">Connecting…</span> <span class="meta" id="appver">v8</span></div>
   </header>
   <div id="banner" class="banner" hidden></div>
 
@@ -311,6 +317,17 @@ body{margin:0}
       <button class="primary" id="sf-save" type="submit">Add to stock</button>
       <div id="sf-done" hidden></div>
     </form>
+    <section id="impbox" class="addstock" hidden style="margin-top:16px;max-width:820px">
+      <h2 class="sec" style="margin-top:0">Import stock from a file</h2>
+      <div class="meta">Add many pieces at once from a CSV or Excel file. Columns: <b>Product, Name, Color, Font / Jersey # / Shape, Qty, Note</b> (and <b>Price</b> only for a product that isn't in the app yet). Nothing changes until you tap Import, and the whole file can be removed in one tap under "Added on this iPad".</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <button class="ghost" id="imp-template" type="button">Download template</button>
+        <label class="ghost" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">Choose file<input id="imp-file" type="file" accept=".csv,.xlsx,.xls,text/csv" style="display:none"></label>
+        <span class="meta" id="imp-name"></span>
+      </div>
+      <div id="imp-preview"></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="imp-go" type="button" hidden style="flex:0 0 auto;padding:10px 18px">Import</button><button class="ghost" id="imp-cancel" type="button" hidden>Cancel</button><span class="meta" id="imp-msg"></span></div>
+    </section>
     <section id="mtools" class="addstock" hidden style="margin-top:16px">
       <h2 class="sec" style="margin-top:0">Manager tools</h2>
       <form class="pinrow" id="pinchange" style="margin:0"><span class="meta">Change manager PIN:</span><input id="newpin" type="password" inputmode="numeric" autocomplete="off" placeholder="New PIN" aria-label="New PIN"><button class="ghost" type="submit">Save PIN</button><span class="meta" id="pinchmsg"></span></form>
@@ -414,10 +431,48 @@ const LOCAL = {
     return { ok:true, mode:"added", code, start: qty };
   }
 };
+/* bulk import: rows = [{product,name,color,detail,qty,note,price}] (already checked by the preview) */
+LOCAL.importStock = function(pin, rows, fileName){
+  if (!pinOk(pin)) return { ok:false, error:"pin" };
+  const cat = lsGet(DBK.cat, null); cat.adds = cat.adds || [];
+  const U = v => String(v||"").trim().toUpperCase();
+  let max = cat.items.reduce((m,x) => { const r = /^[A-Z]+-(\d+)$/.exec(x.c); return r ? Math.max(m, Number(r[1])) : m; }, 0);
+  const parts = [], newProducts = []; let pieces = 0, created = 0;
+  rows.forEach(r => {
+    const product = String(r.product||"").trim(), qty = Math.floor(Number(r.qty));
+    if (!product || !(qty >= 1 && qty <= 999)) return;
+    if (!cat.products.includes(product)){
+      cat.products.push(product); newProducts.push(product);
+      cat.prices[product] = { price: Math.max(0, Math.round(Number(r.price)||0)), keys:0, component:false, requires:"" };
+    }
+    const name = U(r.name), color = String(r.color||"").trim(), detail = String(r.detail||"").trim(), note = String(r.note||"").trim();
+    let it = cat.items.find(x => x.product === product && U(x.n) === name && U(x.k) === U(color) && U(x.d) === U(detail));
+    if (it){ it.s += qty; if (note) it.y = note; parts.push({ code: it.c, qty, added:false }); }
+    else { const code = "N-" + String(++max).padStart(4,"0");
+      cat.items.push({ c: code, n: name, product, k: color, d: detail, s: qty, y: note, r: 0, added: true }); parts.push({ code, qty, added:true }); created++; }
+    pieces += qty;
+  });
+  if (!parts.length) return { ok:false, message:"Nothing to import." };
+  const id = Date.now();
+  cat.adds.push({ id, mode:"import", code:"", qty: pieces, parts, newProducts, at: nowLocal(),
+    label: `File import${fileName ? " – " + fileName : ""}: ${parts.length} line${parts.length>1?"s":""}, ${created} new item${created===1?"":"s"}${newProducts.length ? ", new product" + (newProducts.length>1?"s ":" ") + newProducts.join(", ") : ""}` });
+  try { lsSet(DBK.cat, cat); } catch(e){ return { ok:false, message:"The iPad storage is full." }; }
+  return { ok:true, lines: parts.length, pieces, created, newProducts };
+};
 LOCAL.undoAdd = function(pin, id){
   if (!pinOk(pin)) return { ok:false, error:"pin" };
   const cat = lsGet(DBK.cat, null), adds = cat.adds || [], a = adds.find(x => x.id === id);
   if (!a) return { ok:false, message:"Already removed." };
+  if (a.mode === "import"){
+    const used = usedByCode(lsGet(DBK.orders, [])), need = {};
+    a.parts.forEach(pt => need[pt.code] = (need[pt.code]||0) + pt.qty);
+    for (const code of Object.keys(need)){ const it = cat.items.find(x => x.c === code);
+      if (it && it.s - need[code] < (used[code]||0)) return { ok:false, message:`Can't remove – pieces from this file were already sold (${code}). Cancel those orders first.` }; }
+    Object.keys(need).forEach(code => { const it = cat.items.find(x => x.c === code); if (!it) return; it.s -= need[code];
+      if (it.added && it.s <= 0 && !used[code]) cat.items = cat.items.filter(x => x !== it); });
+    (a.newProducts||[]).forEach(p => { if (!cat.items.some(i => i.product === p)){ cat.products = cat.products.filter(x => x !== p); delete cat.prices[p]; } });
+    cat.adds = adds.filter(x => x !== a); lsSet(DBK.cat, cat); return { ok:true };
+  }
   const it = cat.items.find(x => x.c === a.code); const sold = usedByCode(lsGet(DBK.orders, []))[a.code] || 0;
   if (it){
     if (it.s - a.qty < sold) return { ok:false, message:`Can't remove – ${sold} of these were already sold. Cancel those orders first.` };
@@ -791,7 +846,7 @@ const SF = { qty: 1, log: [] };
 const normU = v => String(v || "").trim().toUpperCase();
 function renderAddLog(){
   const adds = ((lsGet(DBK.cat, {}) || {}).adds || []).slice().reverse();
-  $("#sf-log").innerHTML = adds.length ? adds.map(a => `<article class="order"><div class="onum">+${a.qty}</div><div><div class="owho">${esc(a.label)}</div><div class="meta">${a.mode === "increased" ? "Added to existing " + esc(a.code) : "New item " + esc(a.code)} · ${esc(cairo(a.at))}</div></div><div class="oright">${S.isAdmin ? `<button class="danger" data-undo="${a.id}">Remove</button>` : ""}</div></article>`).join("")
+  $("#sf-log").innerHTML = adds.length ? adds.map(a => `<article class="order"><div class="onum">+${a.qty}</div><div><div class="owho">${esc(a.label)}</div><div class="meta">${a.mode === "import" ? `${a.qty} piece${a.qty===1?"":"s"} from a file` : a.mode === "increased" ? "Added to existing " + esc(a.code) : "New item " + esc(a.code)} · ${esc(cairo(a.at))}</div></div><div class="oright">${S.isAdmin ? `<button class="danger" data-undo="${a.id}">Remove</button>` : ""}</div></article>`).join("")
     : `<div class="empty"><strong>Nothing added yet</strong>Pieces you add here are available to sell straight away. You can remove them here if added by mistake.</div>`;
 }
 $("#sf-log").addEventListener("click", async e => {
@@ -943,7 +998,115 @@ $("#exp-backup").addEventListener("click", async () => {
   await deliver(new Blob([JSON.stringify(data)], { type: "application/json" }), `LA Market backup ${stamp()}.json`);
 });
 /* ---------- manager tools ---------- */
-function showTools(){ $("#mtools").hidden = !S.isAdmin; }
+function showTools(){ $("#mtools").hidden = !S.isAdmin; $("#impbox").hidden = !S.isAdmin; if (!S.isAdmin) impClear(); }
+/* ===== import stock from CSV / Excel ===== */
+const IMP = { rows: null, file: "" };
+function impClear(){ IMP.rows = null; $("#imp-preview").innerHTML = ""; $("#imp-go").hidden = true; $("#imp-cancel").hidden = true; $("#imp-name").textContent = ""; $("#imp-file").value = ""; }
+const normKey = v => String(v||"").toLowerCase().replace(/[^a-z#]/g,"");
+function impColumn(h){
+  const k = normKey(h);
+  if (/^product/.test(k)) return "product";
+  if (/^(name|text|nametext)/.test(k)) return "name";
+  if (/^colou?r/.test(k)) return "color";
+  if (/(font|jersey|shape|detail|size)/.test(k)) return "detail";
+  if (/^(qty|quantity|pieces|count|stock)/.test(k)) return "qty";
+  if (/^note/.test(k)) return "note";
+  if (/^price/.test(k)) return "price";
+  return "";
+}
+function findProduct(v){
+  const t = String(v||"").trim().toLowerCase(); if (!t) return "";
+  return PRODUCTS.find(p => p.toLowerCase() === t) || PRODUCTS.find(p => short(p).toLowerCase() === t) || "";
+}
+function fixFont(product, v){
+  const t = String(v||"").trim(); if (product !== "3D Desk Name Tag") return t;
+  if (/^s(tandard)?( font)?$/i.test(t)) return "Standard font";
+  if (/^b(ubbly)?( font)?$/i.test(t)) return "Bubbly font";
+  return t;
+}
+function impCheck(raw){
+  const [head, ...body] = raw; const cols = (head||[]).map(impColumn);
+  if (!cols.includes("product") || !cols.includes("qty")) return { error: "The first row must be the column titles, with at least Product and Qty. Download the template to see the layout." };
+  const rows = [], U = v => String(v||"").trim().toUpperCase();
+  body.forEach((line, i) => {
+    const r = {}; cols.forEach((c, j) => { if (c && r[c] === undefined) r[c] = String(line[j] ?? "").trim(); });
+    if (!Object.values(r).some(Boolean)) return;                          // empty line
+    const row = { line: i + 2, product: findProduct(r.product) || r.product, name: r.name || "", color: r.color || "", note: r.note || "", price: r.price || "", qty: r.qty, problems: [] };
+    row.detail = fixFont(row.product, r.detail || "");
+    const known = PRODUCTS.includes(row.product), pi = PRODUCTS.indexOf(row.product);
+    const q = Number(String(r.qty).replace(/[^\d.]/g,""));
+    if (!r.product) row.problems.push("no product");
+    if (!(Number.isInteger(q) && q >= 1 && q <= 999)) row.problems.push("qty must be 1–999"); else row.qty = q;
+    if (known && COMPONENT[pi]) row.problems.push("this part can't be imported");
+    if (known && !row.name && ITEMS.some(it => it.p === pi && it.n) && !ITEMS.some(it => it.p === pi && !it.n)) row.problems.push("needs a name");
+    if (row.product === "3D Desk Name Tag" && !/^(Standard|Bubbly) font$/.test(row.detail)) row.problems.push("font must be S or B");
+    if (!known && r.product && !(Number(row.price) > 0)) row.problems.push("new product – add a Price");
+    if (!row.problems.length){
+      const hit = ITEMS.find(x => PRODUCTS[x.p] === row.product && U(x.n) === U(row.name) && U(x.k) === U(row.color) && U(x.d) === U(row.detail));
+      const prev = rows.find(o => !o.problems.length && o.product === row.product && U(o.name) === U(row.name) && U(o.color) === U(row.color) && U(o.detail) === U(row.detail));
+      row.status = hit ? "adds to " + hit.c : prev ? "same as line " + prev.line : (known ? "new item" : "new product");
+    }
+    rows.push(row);
+  });
+  if (!rows.length) return { error: "No rows found under the column titles." };
+  return { rows };
+}
+function impRender(res){
+  if (res.error){ $("#imp-preview").innerHTML = `<div class="err">${esc(res.error)}</div>`; $("#imp-go").hidden = true; $("#imp-cancel").hidden = false; return; }
+  const good = res.rows.filter(r => !r.problems.length), bad = res.rows.filter(r => r.problems.length);
+  const pcs = good.reduce((t,r) => t + r.qty, 0), newItems = good.filter(r => /^new/.test(r.status)).length;
+  const newProds = [...new Set(good.filter(r => !PRODUCTS.includes(r.product)).map(r => r.product))];
+  $("#imp-preview").innerHTML = `<div class="impsum"><b>${good.length}</b> line${good.length===1?"":"s"} ready · <b>${pcs}</b> piece${pcs===1?"":"s"} · ${newItems} new item${newItems===1?"":"s"}${newProds.length ? ` · new product: <b>${esc(newProds.join(", "))}</b>` : ""}${bad.length ? `<br><span class="err">${bad.length} line${bad.length===1?"":"s"} with problems will be skipped (shown in red). Fix the file and choose it again to include them.</span>` : ""}</div>
+    <div class="impscroll"><table class="imptable"><thead><tr><th>Line</th><th>Product</th><th>Name</th><th>Color</th><th>Font / # / Shape</th><th>Qty</th><th>Result</th></tr></thead><tbody>${
+      res.rows.map(r => `<tr class="${r.problems.length ? "bad" : ""}"><td>${r.line}</td><td>${esc(short(r.product))}</td><td>${esc(r.name)}</td><td>${esc(r.color)}</td><td>${esc(r.detail)}</td><td>${esc(r.qty)}</td><td>${r.problems.length ? esc(r.problems.join(", ")) : esc(r.status)}</td></tr>`).join("")
+    }</tbody></table></div>`;
+  IMP.rows = good; $("#imp-go").hidden = !good.length; $("#imp-cancel").hidden = false;
+  $("#imp-go").textContent = `Import ${pcs} piece${pcs===1?"":"s"}`;
+}
+$("#imp-file").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return; $("#imp-msg").textContent = ""; IMP.file = f.name; $("#imp-name").textContent = f.name;
+  try {
+    let wb;
+    if (/\.csv$/i.test(f.name) || f.type === "text/csv"){
+      let txt = await f.text(); txt = txt.replace(/^\uFEFF/, "");
+      const first = txt.split(/\r?\n/)[0] || "", FS = (first.split(";").length > first.split(",").length) ? ";" : ",";
+      wb = XLSX.read(txt, { type: "string", raw: true, FS });
+    } else wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    impRender(impCheck(XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" })));
+  } catch(err){ impRender({ error: "Couldn't read that file. Save it as CSV (UTF-8) or Excel and try again." }); }
+});
+$("#imp-cancel").addEventListener("click", () => { impClear(); $("#imp-msg").textContent = ""; });
+$("#imp-go").addEventListener("click", async () => {
+  if (!IMP.rows || !IMP.rows.length) return;
+  const btn = $("#imp-go"); btn.disabled = true;
+  try {
+    const r = await server("importStock", S.pin, IMP.rows.map(({product,name,color,detail,qty,note,price}) => ({product,name,color,detail,qty,note,price})), IMP.file);
+    if (!r.ok){ $("#imp-msg").textContent = r.error === "pin" ? "Manager PIN changed. Unlock again." : (r.message || "Couldn't import."); return; }
+    impClear(); $("#imp-msg").textContent = `Imported ${r.pieces} piece${r.pieces===1?"":"s"} (${r.created} new item${r.created===1?"":"s"}). You can remove the whole file under "Added on this iPad".`;
+    if (r.newProducts.length) S.chipsDone = false;
+    await refresh(); renderAddLog(); if (S.tab === "stock") renderStockForm();
+  } finally { btn.disabled = false; }
+});
+$("#imp-template").addEventListener("click", () => {
+  const head = ["Product","Name","Color","Font / Jersey # / Shape","Qty","Note","Price (new products only)"];
+  const help = [["How to fill the 'Stock to add' sheet"],[""],
+    ["Product","Must match a product in the app exactly (list below). For a brand-new product, type its name and fill the Price column."],
+    ["Name","The name or text on the piece. Leave empty for products without names (e.g. Pocket-Hero Charm, Bot Keychain)."],
+    ["Color","The color as used in the app, e.g. Pink, Flamingo Pink, Baby Blue, Al Ahly."],
+    ["Font / Jersey # / Shape","Desk tags: S or B (Standard / Bubbly). Jerseys: the number, e.g. #10. Pocket-Hero: Lines or Squares."],
+    ["Qty","How many pieces to add (1–999)."],
+    ["Note","Optional, e.g. spelling to double-check."],
+    ["Saving","Keep the column titles in row 1. Save as Excel (.xlsx), or as 'CSV UTF-8' so Arabic names stay correct."],[""],
+    ["Products in the app now"], ...PRODUCTS.filter((p,i) => !COMPONENT[i]).map(p => [p])];
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([head]); ws["!cols"] = [{wch:34},{wch:18},{wch:16},{wch:22},{wch:6},{wch:24},{wch:22}];
+  XLSX.utils.book_append_sheet(wb, ws, "Stock to add");
+  const wh = XLSX.utils.aoa_to_sheet(help); wh["!cols"] = [{wch:26},{wch:100}];
+  XLSX.utils.book_append_sheet(wb, wh, "How to fill");
+  const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  deliver(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), "LA Market - stock import template.xlsx");
+});
 $("#pinchange").addEventListener("submit", e => { e.preventDefault(); if (!S.isAdmin) return; const v = $("#newpin").value.trim();
   if (v.length < 4){ $("#pinchmsg").textContent = "Use at least 4 digits."; return; }
   const st = settings(); st.pin = v; lsSet(DBK.set, st); S.pin = v; $("#newpin").value = ""; $("#pinchmsg").textContent = "PIN changed."; });
@@ -980,7 +1143,7 @@ $("#clearall").addEventListener("click", async () => {
   lsSet("lamp_deleted_backup", data); lsSet(DBK.orders, []); $("#clearconf").value = ""; m.textContent = "All orders deleted. Next order is #1. (Added stock is kept – use Reset product list to remove it.)"; await refresh();
 });
 /* ---------- start ---------- */
-const CACHE_NAME = "la-market-pos-v7";
+const CACHE_NAME = "la-market-pos-v8";
 async function loadCatalogIfMissing(){
   if (lsGet(DBK.cat, null)) return true;
   try { const r = await fetch("products.json"); if (!r.ok) return false; lsSet(DBK.cat, await r.json()); return true; } catch(e){ return false; }
