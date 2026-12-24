@@ -178,6 +178,8 @@ h2.sec{font-size:1.15rem;margin:22px 0 4px}
 .slot.filled{border-style:solid;border-color:var(--accent);border-bottom-width:5px;background:var(--surface)}
 .slot.next{border-color:var(--accent)}
 .keygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.keygrid.wide{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+.kbtn.wide{font-size:1.05rem}
 .kbtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:8px;border:1px solid var(--line);border-bottom-width:3px;background:var(--bg);font-weight:800;font-size:1.05rem}
 .kbtn small{font-weight:400;font-size:.7rem;color:var(--muted)}
 .kbtn:disabled{opacity:.35;cursor:not-allowed}
@@ -203,6 +205,12 @@ h2.sec{font-size:1.15rem;margin:22px 0 4px}
 .pinrow input{width:120px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface)}
 .exports{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .addstock{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;max-width:560px}
+.pricelist{display:flex;flex-direction:column;gap:6px}
+.prrow{display:grid;grid-template-columns:1fr 120px auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.prrow input{padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);font-size:1rem;width:100%}
+.prrow.unset input{border-color:var(--bad)}
+.prrow .tag{font-size:.8rem;color:var(--muted)}
+.prrow .tag.bad{color:var(--bad);font-weight:600}
 .imptable{width:100%;border-collapse:collapse;font-size:.85rem}
 .imptable th,.imptable td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
 .imptable tr.bad td{background:var(--bad-soft)}
@@ -231,7 +239,7 @@ body{margin:0}
       <button id="tab-stock" role="tab" aria-selected="false" data-tab="stock">Manager</button>
     </nav>
     <div class="who">Taking orders: <b id="whoami">–</b> <button class="linkbtn" id="changestaff" type="button">change</button></div>
-    <div class="status"><span class="dot" id="livedot"></span><span id="livetxt">Connecting…</span> <span class="meta" id="appver">v8</span></div>
+    <div class="status"><span class="dot" id="livedot"></span><span id="livetxt">Connecting…</span> <span class="meta" id="appver">v9</span></div>
   </header>
   <div id="banner" class="banner" hidden></div>
 
@@ -241,7 +249,7 @@ body{margin:0}
       <div class="finder">
         <div class="searchrow">
           <div class="searchbox">
-            <input id="q" type="search" autocomplete="off" placeholder="Type a name, or a product like FLORA…" aria-label="Search name">
+            <input id="q" type="search" autocomplete="off" placeholder="Type a name or a product…" aria-label="Search name">
             <button class="clear" id="qclear" aria-label="Clear search" hidden>×</button>
           </div>
         </div>
@@ -306,7 +314,7 @@ body{margin:0}
       <div class="meta">Same name, product, color and font already in stock? The quantity is added to it. Otherwise a new item is created with its own code.</div>
       <div class="field"><label for="sf-product">Product</label><select id="sf-product"></select></div>
       <div class="field" id="sf-namebox"><label for="sf-name">Name / text on the piece</label><input id="sf-name" autocomplete="off" placeholder="e.g. NOUR" style="text-transform:uppercase"></div>
-      <div class="field"><label for="sf-color">Color</label><input id="sf-color" autocomplete="off" list="sf-colors" placeholder="Pick or type a color"><datalist id="sf-colors"></datalist></div>
+      <div class="field"><label for="sf-color">Color (optional)</label><input id="sf-color" autocomplete="off" list="sf-colors" placeholder="Pick or type a color"><datalist id="sf-colors"></datalist></div>
       <div class="field" id="sf-fontbox" hidden><label for="sf-font">Font (Standard or Bubbly)</label><select id="sf-font"><option value="">Choose…</option><option value="Standard font">Standard</option><option value="Bubbly font">Bubbly</option></select></div>
       <div class="field" id="sf-detailbox"><label for="sf-detail" id="sf-detail-label">Font / Jersey # / Size (optional)</label><input id="sf-detail" autocomplete="off" list="sf-details" placeholder="Pick or leave empty"><datalist id="sf-details"></datalist></div>
       <div class="field"><label for="sf-qty">How many pieces</label>
@@ -317,9 +325,21 @@ body{margin:0}
       <button class="primary" id="sf-save" type="submit">Add to stock</button>
       <div id="sf-done" hidden></div>
     </form>
+    <section id="pricebox" class="addstock" hidden style="margin-top:16px">
+      <h2 class="sec" style="margin-top:0">Prices</h2>
+      <div class="meta">Change any price and tap Save. A product with no price can't be sold until you set one. Orders already taken keep the price they were sold at.</div>
+      <div id="pricelist" class="pricelist"></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="savepr" type="button" style="flex:0 0 auto;padding:10px 18px">Save prices</button><span class="meta" id="prmsg"></span></div>
+      <h2 class="sec">Add a new product</h2>
+      <div class="meta">For anything not on the list yet. After adding it, add its pieces in "Add pieces to stock" below.</div>
+      <div class="field"><label for="np-name">Product name</label><input id="np-name" autocomplete="off" placeholder="e.g. Mini Ornament Set"></div>
+      <div class="field"><label for="np-price">Price (EGP)</label><input id="np-price" type="number" inputmode="numeric" min="0" placeholder="0 = decide later"></div>
+      <label class="meta" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="np-named" checked> Each piece has its own name or text on it</label>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="ghost" id="np-add" type="button">Add product</button><span class="meta" id="npmsg"></span></div>
+    </section>
     <section id="impbox" class="addstock" hidden style="margin-top:16px;max-width:820px">
       <h2 class="sec" style="margin-top:0">Import stock from a file</h2>
-      <div class="meta">Add many pieces at once from a CSV or Excel file. Columns: <b>Product, Name, Color, Font / Jersey # / Shape, Qty, Note</b> (and <b>Price</b> only for a product that isn't in the app yet). Nothing changes until you tap Import, and the whole file can be removed in one tap under "Added on this iPad".</div>
+      <div class="meta">Add many pieces at once from a CSV or Excel file. Columns: <b>Product, Name, Color, Font / Jersey # / Shape, Qty, Note</b> (and <b>Price</b> for a product that isn't in the app yet – leave it empty to set it later in Prices). Nothing changes until you tap Import, and the whole file can be removed in one tap under "Added on this iPad".</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
         <button class="ghost" id="imp-template" type="button">Download template</button>
         <label class="ghost" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">Choose file<input id="imp-file" type="file" accept=".csv,.xlsx,.xls,text/csv" style="display:none"></label>
@@ -357,12 +377,15 @@ body{margin:0}
 
 <script src="xlsx.full.min.js"></script>
 <script>
-let PRODUCTS = [], PRICES = [], NKEYS = [], COMPONENT = [], ITEMS = [], KEY_P = -1, REQ = [], KEY_ITEMS = [], BY_CODE = new Map();
+let PRODUCTS = [], PRICES = [], NKEYS = [], COMPONENT = [], NAMED = [], PICK = [], PICKMAX = [], ITEMS = [], KEY_P = -1, REQ = [], KEY_ITEMS = [], BY_CODE = new Map();
 function setCatalog(cat){
   PRODUCTS = cat.products.slice();
   PRICES = PRODUCTS.map(p => (cat.prices[p] || {}).price || 0);
   NKEYS = PRODUCTS.map(p => (cat.prices[p] || {}).keys || 0);
   COMPONENT = PRODUCTS.map(p => !!(cat.prices[p] || {}).component);
+  NAMED = PRODUCTS.map(p => (cat.prices[p] || {}).named);
+  PICK = PRODUCTS.map(p => PRODUCTS.indexOf((cat.prices[p] || {}).pick || ""));
+  PICKMAX = PRODUCTS.map(p => (cat.prices[p] || {}).pickMax || 1);
   ITEMS = cat.items.map(it => ({ ...it, p: PRODUCTS.indexOf(it.product) }));
   KEY_P = PRODUCTS.indexOf("Keyboard Key");
   REQ = PRODUCTS.map(p => PRODUCTS.indexOf((cat.prices[p] || {}).requires || ""));
@@ -377,11 +400,19 @@ function settings(){ return Object.assign({ pin: "2026" }, lsGet(DBK.set, {})); 
 function nowLocal(){ const d = new Date(), p = n => String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
 function pinOk(given){ const a = String(given||"").trim(), b = String(settings().pin||"").trim(); return !!a && !!b && a === b; }
 function usedByCode(orders){ const m = {}; orders.forEach(o => { if (o.status === "cancelled") return; (o.items||[]).forEach(x => { m[x.code] = (m[x.code]||0) + x.qty; (x.keys||[]).forEach(k => m[k.code] = (m[k.code]||0) + x.qty); }); }); return m; }
+/* prices the manager sets on this iPad are kept apart, so they survive a product-list update */
+const PRICE_OVER = "lamp_price_over_v1";
+function loadCat(){
+  const cat = lsGet(DBK.cat, null); if (!cat) return null;
+  const over = lsGet(PRICE_OVER, {});
+  Object.keys(over).forEach(p => { if (!cat.products.includes(p)) return; cat.prices[p] = Object.assign({ price:0, keys:0, component:false, requires:"" }, cat.prices[p] || {}, { price: over[p] }); });
+  return cat;
+}
 const LOCAL = {
-  getState(){ return { catalog: lsGet(DBK.cat, null), orders: lsGet(DBK.orders, []), sheetUrl: "" }; },
+  getState(){ return { catalog: loadCat(), orders: lsGet(DBK.orders, []), sheetUrl: "" }; },
   checkPin(pin){ return pinOk(pin); },
   placeOrder(p){
-    const cat = lsGet(DBK.cat, null); if (!cat) return { ok:false, error:"server", message:"No product list loaded" };
+    const cat = loadCat(); if (!cat) return { ok:false, error:"server", message:"No product list loaded" };
     const by = {}; cat.items.forEach(it => by[it.c] = it);
     const orders = lsGet(DBK.orders, []);
     const customer = String(p.customer||"").trim(), mobile = String(p.mobile||"").replace(/[^\d+]/g,""), amount = Number(p.amount);
@@ -396,6 +427,8 @@ const LOCAL = {
     const short = [];
     Object.keys(need).forEach(c => { const left = by[c].s - (used[c]||0); if (need[c] > left) short.push((by[c].n || by[c].product) + " (" + Math.max(0,left) + " left)"); });
     if (short.length) return { ok:false, error:"short", short };
+    const noPrice = [...new Set(lines.map(l => by[l.code].product).filter(pr => !((cat.prices[pr]||{}).price > 0) && !(cat.prices[pr]||{}).component))];
+    if (noPrice.length) return { ok:false, error:"server", message:"No price set yet for " + noPrice.join(", ") + ". Ask the manager to set it in the Manager tab." };
     const num = orders.reduce((m,o) => Math.max(m, o.num||0), 0) + 1;
     const priceOf = it => (cat.prices[it.product]||{}).price || 0;
     const items = lines.map(l => { const it = by[l.code]; const x = { code: it.c, qty: l.qty, name: it.n, product: it.product, color: it.k, detail: it.d, price: priceOf(it) };
@@ -418,11 +451,11 @@ const LOCAL = {
     const cat = lsGet(DBK.cat, null); const it = item||{};
     const product = String(it.product||"").trim(), name = String(it.name||"").trim().toUpperCase(), color = String(it.color||"").trim(), detail = String(it.detail||"").trim(), note = String(it.note||"").trim();
     const qty = Math.floor(Number(it.qty));
-    if (!product || !color || !(qty >= 1 && qty <= 999)) return { ok:false, error:"invalid", message:"Product, color and a quantity of 1 or more are needed." };
+    if (!product || !(qty >= 1 && qty <= 999)) return { ok:false, error:"invalid", message:"Product and a quantity of 1 or more are needed." };
     const U = v => String(v||"").trim().toUpperCase();
     const hit = cat.items.find(x => x.product === product && U(x.n) === name && U(x.k) === U(color) && U(x.d) === U(detail));
     cat.adds = cat.adds || [];
-    const label = `${name || product} · ${product} · ${color}${detail ? " · " + detail : ""}`;
+    const label = [name, product, color, detail].filter(Boolean).join(" · ");
     if (hit){ hit.s += qty; if (note) hit.y = note; cat.adds.push({ id: Date.now(), code: hit.c, qty, mode: "increased", label, at: nowLocal() }); lsSet(DBK.cat, cat); return { ok:true, mode:"increased", code: hit.c, start: hit.s }; }
     const max = cat.items.reduce((m,x) => { const r = /^[A-Z]+-(\d+)$/.exec(x.c); return r ? Math.max(m, Number(r[1])) : m; }, 0);
     const code = "N-" + String(max+1).padStart(4,"0");
@@ -430,6 +463,35 @@ const LOCAL = {
     cat.adds.push({ id: Date.now(), code, qty, mode: "added", label, at: nowLocal() }); lsSet(DBK.cat, cat);
     return { ok:true, mode:"added", code, start: qty };
   }
+};
+LOCAL.setPrices = function(pin, changes){
+  if (!pinOk(pin)) return { ok:false, error:"pin" };
+  const over = lsGet(PRICE_OVER, {}); let n = 0;
+  Object.keys(changes || {}).forEach(p => { const v = Math.round(Number(changes[p])); if (isFinite(v) && v >= 0 && v <= 100000){ over[p] = v; n++; } });
+  lsSet(PRICE_OVER, over); return { ok:true, changed: n };
+};
+LOCAL.addProduct = function(pin, name, price, named){
+  if (!pinOk(pin)) return { ok:false, error:"pin" };
+  const cat = lsGet(DBK.cat, null); name = String(name||"").trim().replace(/\s+/g," ");
+  if (name.length < 2) return { ok:false, message:"Type the product name." };
+  if (cat.products.some(p => p.toLowerCase() === name.toLowerCase())) return { ok:false, message:"There is already a product called " + name + "." };
+  const v = Math.round(Number(price)); if (!(v >= 0)) return { ok:false, message:"Type a price (0 if you'll decide later)." };
+  cat.products.push(name);
+  cat.prices[name] = { price: v, keys:0, component:false, requires:"", named: !!named, added: true };
+  lsSet(DBK.cat, cat);
+  const over = lsGet(PRICE_OVER, {}); over[name] = v; lsSet(PRICE_OVER, over);
+  return { ok:true };
+};
+LOCAL.removeProduct = function(pin, name){
+  if (!pinOk(pin)) return { ok:false, error:"pin" };
+  const cat = lsGet(DBK.cat, null);
+  if (!(cat.prices[name]||{}).added) return { ok:false, message:"Only products added on this iPad can be removed." };
+  if (lsGet(DBK.orders, []).some(o => (o.items||[]).some(x => x.product === name))) return { ok:false, message:"It's in an order already, so it can't be removed." };
+  const codes = new Set(cat.items.filter(i => i.product === name).map(i => i.c));
+  cat.items = cat.items.filter(i => i.product !== name); cat.adds = (cat.adds||[]).filter(a => !codes.has(a.code));
+  cat.products = cat.products.filter(p => p !== name); delete cat.prices[name]; lsSet(DBK.cat, cat);
+  const over = lsGet(PRICE_OVER, {}); delete over[name]; lsSet(PRICE_OVER, over);
+  return { ok:true };
 };
 /* bulk import: rows = [{product,name,color,detail,qty,note,price}] (already checked by the preview) */
 LOCAL.importStock = function(pin, rows, fileName){
@@ -443,7 +505,9 @@ LOCAL.importStock = function(pin, rows, fileName){
     if (!product || !(qty >= 1 && qty <= 999)) return;
     if (!cat.products.includes(product)){
       cat.products.push(product); newProducts.push(product);
-      cat.prices[product] = { price: Math.max(0, Math.round(Number(r.price)||0)), keys:0, component:false, requires:"" };
+      const pr = Math.max(0, Math.round(Number(r.price)||0));
+      cat.prices[product] = { price: pr, keys:0, component:false, requires:"", named: !!String(r.name||"").trim(), added: true };
+      const over = lsGet(PRICE_OVER, {}); over[product] = pr; lsSet(PRICE_OVER, over);
     }
     const name = U(r.name), color = String(r.color||"").trim(), detail = String(r.detail||"").trim(), note = String(r.note||"").trim();
     let it = cat.items.find(x => x.product === product && U(x.n) === name && U(x.k) === U(color) && U(x.d) === U(detail));
@@ -508,7 +572,7 @@ const fmt = n => Number(n || 0).toLocaleString("en-US");
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const cairo = v => { const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(String(v||"")); return m ? `${m[3]} ${MONTHS[+m[2]-1]} ${m[4]}:${m[5]}` : String(v||""); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const isKeyboard = it => NKEYS[it.p] > 0;
+const isKeyboard = it => NKEYS[it.p] > 0 || PICK[it.p] >= 0;   // opens the picker (keys, or an optional add-on like a lantern window)
 const title = it => it.n || PRODUCTS[it.p];
 const priceOf = it => PRICES[it.p] || 0;
 
@@ -553,8 +617,9 @@ $("#qclear").addEventListener("click", () => { $("#q").value=""; S.q=""; $("#qcl
 
 function matches(it){
   if (S.prod >= 0 && it.p !== S.prod) return false;
+  if (COMPONENT[it.p]) return false;
   if (!S.q) return true;
-  if (it.n && it.n.includes(S.q)) return true;
+  if (it.n && it.n.toUpperCase().includes(S.q)) return true;
   if (COMPONENT[it.p]) return false;
   if (PRODUCTS[it.p].toUpperCase().includes(S.q)) return true;
   if (/Club Teams/.test(PRODUCTS[it.p]) && String(it.k).toUpperCase().includes(S.q)) return true;   // club tags: search by team (BARCELONA, MADRID, AHLY…)
@@ -563,11 +628,11 @@ function matches(it){
 function renderResults(){
   const LIMIT = 120;
   if (!S.q && S.prod < 0){
-    $("#results").innerHTML = `<div class="empty"><strong>Type a name to start</strong>Search ${fmt(ITEMS.length - KEY_ITEMS.length)} designs across ${PRODUCTS.length - COMPONENT.filter(Boolean).length} products. Type a product (FLORA, STANLEY, FRAME…) or tap a product above to browse it.</div>`;
+    $("#results").innerHTML = `<div class="empty"><strong>Type a name to start</strong>Search ${fmt(ITEMS.filter(i => !COMPONENT[i.p]).length)} designs across ${PRODUCTS.length - COMPONENT.filter(Boolean).length} products. Type a product or tap a product above to browse it.</div>`;
     $("#rmeta").textContent = ""; $("#rhint").textContent = ""; return;
   }
   let list = ITEMS.filter(matches);
-  if (S.q) list.sort((a,b) => (a.n===S.q?0:1)-(b.n===S.q?0:1) || ((a.n||"").startsWith(S.q)?0:1) - ((b.n||"").startsWith(S.q)?0:1) || (!a.n)-(!b.n) || (a.n||"").localeCompare(b.n||"") || a.p-b.p || a.k.localeCompare(b.k));
+  if (S.q) list.sort((a,b) => ((a.n||"").toUpperCase()===S.q?0:1)-((b.n||"").toUpperCase()===S.q?0:1) || ((a.n||"").toUpperCase().startsWith(S.q)?0:1) - ((b.n||"").toUpperCase().startsWith(S.q)?0:1) || (!a.n)-(!b.n) || (a.n||"").localeCompare(b.n||"") || a.p-b.p || a.k.localeCompare(b.k));
   const bu = bagUse();
   const pieces = list.reduce((s,it) => s + Math.max(0, avail(it.c)), 0);
   $("#rmeta").textContent = list.length ? `${list.length} design${list.length>1?"s":""} · ${fmt(pieces)} piece${pieces===1?"":"s"} available` : "";
@@ -582,17 +647,19 @@ function cardHTML(it, bu){
   const stockTxt = a <= 0 ? "Sold out" : `${a} left`;
   let btn;
   const rq = reqFor(it), part = rq >= 0 ? freePart(rq, bu) : null;
+  const noPrice = !isKey && !(priceOf(it) > 0);
   if (isKey) btn = `<span class="meta">Added automatically with each sale</span>`;
+  else if (noPrice) btn = `<button class="add" disabled>Price not set</button>`;
   else if (rq >= 0 && !part && a > 0) btn = `<button class="add" disabled>No ${esc(PRODUCTS[rq].replace("Fairy Pay ","").toLowerCase())}s left</button>`;
   else {
     const canAdd = left > 0 && !S.readOnly;
-    btn = `<button class="add" data-add="${it.c}" ${canAdd?"":"disabled"}>${a<=0?"Sold out":(left<=0?"All in bag":(isKeyboard(it)?"Pick keys":"Add"))}</button>`;
+    btn = `<button class="add" data-add="${it.c}" ${canAdd?"":"disabled"}>${a<=0?"Sold out":(left<=0?"All in bag":(NKEYS[it.p] > 0 ? "Pick keys" : "Add"))}</button>`;
   }
   const heading = it.n ? esc(it.n) : esc(PRODUCTS[it.p]);
   const sub = it.n ? `<b>${esc(PRODUCTS[it.p])}</b><br>` : "";
   return `<article class="card ${a<=0?"out":""}">
     <div class="nm">${it.r?'<span class="redmark" title="Marked red in the product sheet"></span>':""}${heading}</div>
-    <div class="meta">${sub}${esc(it.k)}${it.d?" · "+esc(it.d):""}${isKey?"":` · <span class="price">${fmt(priceOf(it))} EGP</span>`}${rq>=0?`<br>Comes with a ${esc(PRODUCTS[rq].replace("Fairy Pay ","").toLowerCase())}`:""}</div>
+    <div class="meta">${sub}${esc(it.k)}${it.d?" · "+esc(it.d):""}${isKey?"":(noPrice?` · <span class="err">Price not set – Manager tab</span>`:` · <span class="price">${fmt(priceOf(it))} EGP</span>`)}${rq>=0?`<br>Comes with a ${esc(PRODUCTS[rq].replace("Fairy Pay ","").toLowerCase())}`:""}</div>
     ${it.y?`<span class="flag">Confirm text: ${esc(it.y)}</span>`:""}
     <div class="cardfoot">
       <div><div class="stock ${cls}">${stockTxt}</div><div class="code">${it.c}</div></div>
@@ -604,23 +671,32 @@ function cardHTML(it, bu){
 $("#results").addEventListener("click", e => { const b = e.target.closest("[data-add]"); if(!b) return; const it = BY_CODE.get(b.dataset.add); if (isKeyboard(it)) openPicker(it.c); else addPlain(it.c); });
 
 /* ---------- keyboard key picker ---------- */
-function openPicker(code){ S.pick = { code, keys: [] }; renderPicker(); $("#picker").hidden = false; }
+function openPicker(code){ S.pick = { code, keys: [], q: "" }; renderPicker(); $("#picker").hidden = false; }
 function closePicker(){ S.pick = null; $("#picker").hidden = true; $("#picker").innerHTML = ""; }
 function renderPicker(){
-  const it = BY_CODE.get(S.pick.code), n = NKEYS[it.p], keys = S.pick.keys;
+  const it = BY_CODE.get(S.pick.code), kb = NKEYS[it.p] > 0, keys = S.pick.keys;
+  const n = kb ? NKEYS[it.p] : PICKMAX[it.p], min = kb ? n : 0;
   const bu = bagUse(); keys.forEach(k => bu.set(k, (bu.get(k)||0) + 1));
   const slots = Array.from({length:n}, (_,i) => keys[i]
     ? `<button type="button" class="slot filled" data-unslot="${i}" title="Tap to remove">${esc(BY_CODE.get(keys[i]).n)}</button>`
-    : `<div class="slot ${i===keys.length?"next":""}">${i+1}</div>`).join("");
-  const grid = KEY_ITEMS.slice().sort((a,b) => (a.n.length>1)-(b.n.length>1) || a.n.localeCompare(b.n)).map(k => {
-    const f = free(k.c, bu); return `<button type="button" class="kbtn" data-key="${k.c}" ${f<=0||keys.length>=n?"disabled":""}>${esc(k.n)}<small>${Math.max(0,f)} left</small></button>`; }).join("");
-  $("#picker").innerHTML = `<div class="picker" role="dialog" aria-modal="true" aria-label="Pick keys">
+    : `<div class="slot ${i===keys.length?"next":""}">${kb ? i+1 : "—"}</div>`).join("");
+  let pool = kb ? KEY_ITEMS.slice() : ITEMS.filter(i => i.p === PICK[it.p]);
+  if (!kb && S.pick.q) pool = pool.filter(i => (i.n||"").toUpperCase().includes(S.pick.q.toUpperCase()));
+  pool.sort(kb ? ((a,b) => (a.n.length>1)-(b.n.length>1) || a.n.localeCompare(b.n)) : ((a,b) => (a.d||"").localeCompare(b.d||"") || (a.n||"").localeCompare(b.n||"", "ar")));
+  const grid = pool.map(k => { const f = free(k.c, bu);
+    return `<button type="button" class="kbtn ${kb?"":"wide"}" data-key="${k.c}" ${f<=0||keys.length>=n?"disabled":""}>${esc(k.n)}<small>${!kb && k.d ? esc(k.d) + " · " : ""}${Math.max(0,f)} left</small></button>`; }).join("")
+    || `<div class="meta">No window with that name.</div>`;
+  const okTxt = kb ? (keys.length===n ? "Add to bag" : `Pick ${n-keys.length} more`) : (keys.length ? "Add to bag" : "Add without window");
+  $("#picker").innerHTML = `<div class="picker" role="dialog" aria-modal="true" aria-label="${kb?"Pick keys":"Choose a window"}">
     <h3>${esc(PRODUCTS[it.p])} · ${esc(it.k)}</h3>
-    <div class="meta">Tap ${n} keys in order. Tap a filled key to remove it. ${fmt(priceOf(it))} EGP, keys included.</div>
+    <div class="meta">${kb ? `Tap ${n} keys in order. Tap a filled key to remove it. ${fmt(priceOf(it))} EGP, keys included.`
+                          : `Tap the window name the customer wants, or add the lantern without a window. ${fmt(priceOf(it))} EGP – the window is included.`}</div>
     <div class="slots">${slots}</div>
-    <div class="keygrid">${grid}</div>
-    <div class="pickfoot"><button type="button" class="ghost" id="pk-cancel">Cancel</button><button type="button" class="primary" id="pk-ok" ${keys.length===n?"":"disabled"}>${keys.length===n?"Add to bag":`Pick ${n-keys.length} more`}</button></div>
+    ${kb ? "" : `<input id="pk-q" type="search" autocomplete="off" placeholder="Search a name…" value="${esc(S.pick.q)}" style="padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);font-size:1rem">`}
+    <div class="keygrid ${kb?"":"wide"}">${grid}</div>
+    <div class="pickfoot"><button type="button" class="ghost" id="pk-cancel">Cancel</button><button type="button" class="primary" id="pk-ok" ${keys.length>=min?"":"disabled"}>${okTxt}</button></div>
   </div>`;
+  const q = $("#pk-q"); if (q && S.pick.focusQ){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 $("#picker").addEventListener("click", e => {
   if (e.target.id === "picker" || e.target.id === "pk-cancel") return closePicker();
@@ -629,11 +705,14 @@ $("#picker").addEventListener("click", e => {
   if (u){ S.pick.keys.splice(Number(u.dataset.unslot),1); renderPicker(); }
   if (e.target.id === "pk-ok"){
     const it = BY_CODE.get(S.pick.code);
-    S.bag.push({ lid: ++S.seq, code: it.c, qty: 1, keys: S.pick.keys.map(c => ({ code: c, label: BY_CODE.get(c).n })) });
+    const ks = S.pick.keys.map(c => ({ code: c, label: BY_CODE.get(c).n }));
+    if (ks.length) S.bag.push({ lid: ++S.seq, code: it.c, qty: 1, keys: ks });
+    else { const ln = S.bag.find(l => l.code === it.c && !l.keys); if (ln) ln.qty++; else S.bag.push({ lid: ++S.seq, code: it.c, qty: 1 }); }
     closePicker(); afterBagChange();
   }
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && S.pick) closePicker(); });
+$("#picker").addEventListener("input", e => { if (e.target.id !== "pk-q" || !S.pick) return; S.pick.q = e.target.value; S.pick.focusQ = true; renderPicker(); });
 
 /* ---------- bag ---------- */
 function addPlain(code){
@@ -870,7 +949,8 @@ function sfProductChanged(clear){
   $("#sf-colors").innerHTML = uniq(its.map(i => i.k)).map(c => `<option value="${esc(c)}">`).join("");
   $("#sf-details").innerHTML = uniq(its.map(i => i.d)).map(c => `<option value="${esc(c)}">`).join("");
   const hasNames = its.some(i => i.n);
-  $("#sf-namebox").hidden = !hasNames && its.length > 0;
+  const pi = PRODUCTS.indexOf(p), nf = NAMED[pi];
+  $("#sf-namebox").hidden = nf === false ? true : nf === true ? false : (!hasNames && its.length > 0);
   $("#sf-name").placeholder = COMPONENT[PRODUCTS.indexOf(p)] ? "e.g. A or ⭐" : "e.g. NOUR";
   const isDesk = p === "3D Desk Name Tag";
   $("#sf-fontbox").hidden = !isDesk; $("#sf-detailbox").hidden = isDesk;
@@ -885,7 +965,7 @@ function sfMatch(){
 function sfPreview(){
   const box = $("#sf-preview"), m = sfMatch(), q = SF.qty;
   $("#sf-qtyv").textContent = q;
-  if (!$("#sf-color").value.trim()){ box.innerHTML = "Pick a color to see what will happen."; return; }
+  if (!$("#sf-color").value.trim() && !$("#sf-name").value.trim() && !ITEMS.some(i => PRODUCTS[i.p] === $("#sf-product").value)){ box.innerHTML = "Type the details to see what will happen."; return; }
   if (m) box.innerHTML = `Already in stock as <b>${esc(m.c)}</b>. Start stock goes from <b>${m.s}</b> to <b>${m.s + q}</b> (left: <b>${Math.max(0,avail(m.c))}</b> → <b>${Math.max(0,avail(m.c)) + q}</b>).`;
   else box.innerHTML = `New item: <b>${esc(normU($("#sf-name").value) || $("#sf-product").value)}</b> · ${esc($("#sf-color").value.trim())}${$("#sf-detail").value.trim() ? " · " + esc($("#sf-detail").value.trim()) : ""} with <b>${q}</b> piece${q>1?"s":""}. It gets a new item code.`;
 }
@@ -900,13 +980,13 @@ $("#stockform").addEventListener("submit", async e => {
   const item = { product: $("#sf-product").value, name: normU($("#sf-name").value), color: $("#sf-color").value.trim(), detail: $("#sf-detail").value.trim(), qty: SF.qty, note: $("#sf-note").value.trim() };
   const needsName = !$("#sf-namebox").hidden;
   if (needsName && !item.name){ err.textContent = "Type the name or text on the piece."; err.hidden = false; return; }
-  if (!item.color){ err.textContent = "Pick or type a color."; err.hidden = false; return; }
+
   if (!$("#sf-fontbox").hidden && !item.detail){ err.textContent = "Choose the font: Standard or Bubbly."; err.hidden = false; return; }
   const btn = $("#sf-save"); btn.disabled = true; btn.textContent = "Saving…";
   try {
     const r = await server("addStock", S.pin, item);
     if (!r || !r.ok){ err.textContent = r && r.error === "pin" ? "Manager PIN changed. Unlock again." : (r && r.message) || "Couldn't save. Try again."; err.hidden = false; return; }
-    const label = `${item.name || item.product} · ${item.product} · ${item.color}${item.detail ? " · " + item.detail : ""}`;
+    const label = [item.name, item.product, item.color, item.detail].filter(Boolean).join(" · ");
 
     $("#sf-done").innerHTML = `<div class="done">Saved<span class="big">${esc(r.code)}</span>${esc(label)} · ${r.mode === "increased" ? "now " + r.start + " in start stock" : r.start + " in stock"}</div>`;
     $("#sf-done").hidden = false;
@@ -943,9 +1023,10 @@ async function refresh(){
     recomputeSold();
     const n = activeOrders().length;
     setLive(true, `Saved on this iPad · ${n} order${n===1?"":"s"}`);
-    $("#catver").textContent = (st.catalog.event || "") + " v" + (st.catalog.version || 1);
+    $("#catver").textContent = (st.catalog.event || "") + " v" + (st.catalog.version ?? 1);
     exportReminder();
     rerenderAll();
+    if (S.isAdmin) renderPrices();
   } catch(e){ setLive(false, "No product list"); banner("The product list isn't loaded on this iPad yet. Connect to the internet once and reload the app.", true); }
 }
 function exportReminder(){
@@ -998,7 +1079,7 @@ $("#exp-backup").addEventListener("click", async () => {
   await deliver(new Blob([JSON.stringify(data)], { type: "application/json" }), `LA Market backup ${stamp()}.json`);
 });
 /* ---------- manager tools ---------- */
-function showTools(){ $("#mtools").hidden = !S.isAdmin; $("#impbox").hidden = !S.isAdmin; if (!S.isAdmin) impClear(); }
+function showTools(){ $("#mtools").hidden = !S.isAdmin; $("#pricebox").hidden = !S.isAdmin; $("#impbox").hidden = !S.isAdmin; if (S.isAdmin) renderPrices(); else impClear(); }
 /* ===== import stock from CSV / Excel ===== */
 const IMP = { rows: null, file: "" };
 function impClear(){ IMP.rows = null; $("#imp-preview").innerHTML = ""; $("#imp-go").hidden = true; $("#imp-cancel").hidden = true; $("#imp-name").textContent = ""; $("#imp-file").value = ""; }
@@ -1037,10 +1118,8 @@ function impCheck(raw){
     const q = Number(String(r.qty).replace(/[^\d.]/g,""));
     if (!r.product) row.problems.push("no product");
     if (!(Number.isInteger(q) && q >= 1 && q <= 999)) row.problems.push("qty must be 1–999"); else row.qty = q;
-    if (known && COMPONENT[pi]) row.problems.push("this part can't be imported");
     if (known && !row.name && ITEMS.some(it => it.p === pi && it.n) && !ITEMS.some(it => it.p === pi && !it.n)) row.problems.push("needs a name");
     if (row.product === "3D Desk Name Tag" && !/^(Standard|Bubbly) font$/.test(row.detail)) row.problems.push("font must be S or B");
-    if (!known && r.product && !(Number(row.price) > 0)) row.problems.push("new product – add a Price");
     if (!row.problems.length){
       const hit = ITEMS.find(x => PRODUCTS[x.p] === row.product && U(x.n) === U(row.name) && U(x.k) === U(row.color) && U(x.d) === U(row.detail));
       const prev = rows.find(o => !o.problems.length && o.product === row.product && U(o.name) === U(row.name) && U(o.color) === U(row.color) && U(o.detail) === U(row.detail));
@@ -1091,14 +1170,14 @@ $("#imp-go").addEventListener("click", async () => {
 $("#imp-template").addEventListener("click", () => {
   const head = ["Product","Name","Color","Font / Jersey # / Shape","Qty","Note","Price (new products only)"];
   const help = [["How to fill the 'Stock to add' sheet"],[""],
-    ["Product","Must match a product in the app exactly (list below). For a brand-new product, type its name and fill the Price column."],
+    ["Product","Must match a product in the app exactly (list below). For a brand-new product, type its name; fill Price or set it later in the Prices section."],
     ["Name","The name or text on the piece. Leave empty for products without names (e.g. Pocket-Hero Charm, Bot Keychain)."],
     ["Color","The color as used in the app, e.g. Pink, Flamingo Pink, Baby Blue, Al Ahly."],
     ["Font / Jersey # / Shape","Desk tags: S or B (Standard / Bubbly). Jerseys: the number, e.g. #10. Pocket-Hero: Lines or Squares."],
     ["Qty","How many pieces to add (1–999)."],
     ["Note","Optional, e.g. spelling to double-check."],
     ["Saving","Keep the column titles in row 1. Save as Excel (.xlsx), or as 'CSV UTF-8' so Arabic names stay correct."],[""],
-    ["Products in the app now"], ...PRODUCTS.filter((p,i) => !COMPONENT[i]).map(p => [p])];
+    ["Products in the app now"], ...PRODUCTS.map((p,i) => [p + (COMPONENT[i] ? "  (part – sold only with its product)" : "")])];
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet([head]); ws["!cols"] = [{wch:34},{wch:18},{wch:16},{wch:22},{wch:6},{wch:24},{wch:22}];
   XLSX.utils.book_append_sheet(wb, ws, "Stock to add");
@@ -1106,6 +1185,39 @@ $("#imp-template").addEventListener("click", () => {
   XLSX.utils.book_append_sheet(wb, wh, "How to fill");
   const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
   deliver(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), "LA Market - stock import template.xlsx");
+});
+function renderPrices(){
+  if (!S.loaded) return;
+  const cat = lsGet(DBK.cat, {}) || {};
+  $("#pricelist").innerHTML = PRODUCTS.map((p,i) => COMPONENT[i] ? "" : (() => {
+    const added = ((cat.prices||{})[p]||{}).added, n = ITEMS.filter(it => it.p === i).reduce((t,it) => t + Math.max(0, avail(it.c)), 0);
+    return `<div class="prrow ${PRICES[i] > 0 ? "" : "unset"}"><div><b>${esc(p)}</b><div class="tag ${PRICES[i] > 0 ? "" : "bad"}">${PRICES[i] > 0 ? "" : "No price yet · "}${n} in stock${added ? " · added on this iPad" : ""}</div></div>
+      <input type="number" inputmode="numeric" min="0" data-pr="${esc(p)}" value="${PRICES[i] > 0 ? PRICES[i] : ""}" placeholder="EGP" aria-label="Price of ${esc(p)}">
+      ${added ? `<button class="linkbtn" type="button" data-rmprod="${esc(p)}">remove</button>` : "<span></span>"}</div>`; })()).join("");
+}
+$("#savepr").addEventListener("click", async () => {
+  const ch = {}; document.querySelectorAll("[data-pr]").forEach(inp => { const p = inp.dataset.pr, v = inp.value.trim(); const cur = PRICES[PRODUCTS.indexOf(p)];
+    if (v !== "" && Number(v) !== cur) ch[p] = Number(v); });
+  if (!Object.keys(ch).length){ $("#prmsg").textContent = "Nothing changed."; return; }
+  const r = await server("setPrices", S.pin, ch);
+  $("#prmsg").textContent = r.ok ? `Saved ${r.changed} price${r.changed === 1 ? "" : "s"}.` : "Manager PIN changed. Unlock again.";
+  await refresh(); renderPrices();
+});
+$("#pricelist").addEventListener("click", async e => {
+  const b = e.target.closest("[data-rmprod]"); if (!b) return;
+  if (b.dataset.sure !== "1"){ b.dataset.sure = "1"; b.textContent = "tap again to remove"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "remove"; }, 4000); return; }
+  const r = await server("removeProduct", S.pin, b.dataset.rmprod);
+  $("#prmsg").textContent = r.ok ? "Product removed." : (r.message || "Couldn't remove it.");
+  S.chipsDone = false; await refresh(); renderPrices(); if (S.tab === "stock") renderStockForm();
+});
+$("#np-add").addEventListener("click", async () => {
+  const name = $("#np-name").value, price = $("#np-price").value.trim() === "" ? 0 : Number($("#np-price").value);
+  const r = await server("addProduct", S.pin, name, price, $("#np-named").checked);
+  if (!r.ok){ $("#npmsg").textContent = r.error === "pin" ? "Manager PIN changed. Unlock again." : r.message; return; }
+  const nm = name.trim().replace(/\s+/g," ");
+  $("#npmsg").textContent = `Added "${nm}". Now add its pieces below.`; $("#np-name").value = ""; $("#np-price").value = "";
+  S.chipsDone = false; await refresh(); renderPrices(); renderStockForm();
+  $("#sf-product").value = nm; sfProductChanged(true); $("#stockform").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 $("#pinchange").addEventListener("submit", e => { e.preventDefault(); if (!S.isAdmin) return; const v = $("#newpin").value.trim();
   if (v.length < 4){ $("#pinchmsg").textContent = "Use at least 4 digits."; return; }
@@ -1143,7 +1255,7 @@ $("#clearall").addEventListener("click", async () => {
   lsSet("lamp_deleted_backup", data); lsSet(DBK.orders, []); $("#clearconf").value = ""; m.textContent = "All orders deleted. Next order is #1. (Added stock is kept – use Reset product list to remove it.)"; await refresh();
 });
 /* ---------- start ---------- */
-const CACHE_NAME = "la-market-pos-v8";
+const CACHE_NAME = "la-market-pos-v9";
 async function loadCatalogIfMissing(){
   if (lsGet(DBK.cat, null)) return true;
   try { const r = await fetch("products.json"); if (!r.ok) return false; lsSet(DBK.cat, await r.json()); return true; } catch(e){ return false; }
